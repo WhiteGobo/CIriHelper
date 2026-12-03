@@ -1,6 +1,6 @@
 set(includepath ${CMAKE_CURRENT_SOURCE_DIR})
 
-add_library(CIriHelper
+add_library(CIriHelper SHARED
 	CIriHelper.h
 	prefixmap.c
 )
