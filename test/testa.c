@@ -86,6 +86,8 @@ static bool test01(){
 	return true;
 }
 
+//TODO handling of empty set and expand
+
 
 static struct option parse_options[] = {
 	{"test00", no_argument, NULL, '0'},

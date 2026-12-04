@@ -90,9 +90,18 @@ int PrefixMap_set_prefix_a(PrefixMap* map, const char* label, const char* iri){
 
 char* PrefixMap_expand(PrefixMap* map, const char* prefix, size_t prefix_l, const char* suffix, size_t suffix_l)
 {
-	if(prefix == NULL || suffix == NULL || map == NULL) return NULL;
+	if(map == NULL) return NULL;
 	char* ret, *tmp;
 	const Value_PrefixMap* val;
+	if(prefix == NULL){
+		prefix = "";
+		prefix_l = 0;
+	}
+	if(suffix == NULL){
+		suffix = "";
+		suffix_l = 0;
+	}
+
 	val = get_PrefixMap(map, prefix, prefix_l);
 	if (val == NULL){
 		return NULL;
@@ -108,9 +117,21 @@ char* PrefixMap_expand(PrefixMap* map, const char* prefix, size_t prefix_l, cons
 
 char* PrefixMap_expand_a(PrefixMap* map, const char* prefix, const char* suffix)
 {
-	if(prefix == NULL || suffix == NULL || map == NULL) return NULL;
-	size_t prefix_l = strlen(prefix);
-	size_t suffix_l = strlen(suffix);
+	if(map == NULL) return NULL;
+	size_t prefix_l;
+	size_t suffix_l;
+	if(prefix == NULL){
+		prefix = "";
+		prefix_l = 0;
+	} else {
+		prefix_l = strlen(prefix);
+	}
+	if(suffix == NULL){
+		suffix = "";
+		suffix_l = 0;
+	} else {
+		suffix_l = strlen(suffix);
+	}
 	return PrefixMap_expand(map, prefix, prefix_l, suffix, suffix_l);
 }
 
