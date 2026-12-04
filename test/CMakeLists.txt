@@ -22,3 +22,10 @@ add_test(NAME "${testname}" COMMAND CIriHelper_testa
 	"--test01"
 )
 set_property(TEST ${testname} PROPERTY LABELS "CIriHelper")
+
+set(testname "${testsuffix}test02")
+add_test(NAME "${testname}" COMMAND CIriHelper_testa
+	ARGS
+	"--test02"
+)
+set_property(TEST ${testname} PROPERTY LABELS "CIriHelper")

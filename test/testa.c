@@ -7,6 +7,7 @@
 static int parse_args(int argc, char *argv[]);
 static bool test00();
 static bool test01();
+static bool test02();
 
 int main(int argc, char *argv[]){
 	int err;
@@ -53,6 +54,7 @@ static bool test01(){
 	PrefixMap* x = PrefixMap_new();
 	
 	err = PrefixMap_set_prefix_a(x, "ex", "http://example.org/example#");
+	err = PrefixMap_set_prefix_a(x, "ex", "http://example.org/example#");
 	fprintf(stderr, "After setting prefixes:\n");
 	fprintf_PrefixMap(stderr, x);
 	fprintf(stderr, "\n");
@@ -86,12 +88,45 @@ static bool test01(){
 	return true;
 }
 
+static bool test02(){
+	int err = 0;
+	char* tmp = NULL;
+	PrefixMap* x = PrefixMap_new();
+	
+	err = PrefixMap_set_prefix_a(x, "ex", "http://example.org/example#");
+	err = PrefixMap_set_prefix_a(x, "ex", NULL);
+	tmp = PrefixMap_expand_a(x, "ex", "test00");
+	if(tmp != NULL){
+		err = strcmp(tmp, "http://example.org/example#test00");
+		if(err == 0){
+			fprintf(stderr, "ERROR  PrefixMap_expand_a in clone"
+					"(wrong expand): %s\n", tmp);
+			err = 1;
+		} else {
+			err = 0;
+		}
+		//TODO im not sure if expand should return anything
+		//	when the prefix is deleted
+		fprintf(stderr, "brubru %s\n", tmp);
+	} else {
+		fprintf(stderr, "expand returned nothing\n");
+		err = 0;
+	}
+	free(tmp);
+	free_PrefixMap(x);
+	if(err != 0){
+		return false;
+	}
+	return true;
+}
+
 //TODO handling of empty set and expand
 
 
 static struct option parse_options[] = {
 	{"test00", no_argument, NULL, '0'},
 	{"test01", no_argument, NULL, '1'},
+	{"test02", no_argument, NULL, '2'},
         {NULL, 0, NULL, 0}
 };
 
@@ -113,6 +148,11 @@ static int parse_args(int argc, char *argv[]){
 				break;
 			case '1':
 				if(!test01()){
+					err = 1;
+				}
+				break;
+			case '2':
+				if(!test02()){
 					err = 1;
 				}
 				break;

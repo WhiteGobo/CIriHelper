@@ -58,13 +58,23 @@ static bool PrefixMap_init(PrefixMap* map){
 int PrefixMap_set_prefix(PrefixMap* map, const char* label, size_t label_l, const char* iri, size_t iri_l){
 	if(label == NULL || map == NULL) return 1;
 	int err;
-	if(iri == NULL){
-		//TODO
-		fprintf(stderr, "ERROR PrefixMap_set_prefix is not implemented"
-				" for resetting label(iri == NULL)\n");
-		return 1;
-	}
 	Key_PrefixMap key = S1_new(label, label_l);
+	Value_PrefixMap *oldvalue = ht_lookup(&map->table, &key);
+	if(oldvalue != NULL){
+		release_S1(*oldvalue);
+		if(iri == NULL){
+			err = ht_erase(&map->table, &key);
+		} else {
+			*oldvalue = S1_new(iri, iri_l);
+		}
+		release_S1(key);
+		return 0;
+	}
+	if(iri == NULL){
+		release_S1(key);
+		return 0;
+	}
+
 	Value_PrefixMap value = S1_new(iri, iri_l);
 	//TODO replace already used
 	err = ht_insert(&map->table, &key, &value);
