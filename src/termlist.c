@@ -56,14 +56,16 @@ int TermList_add(TermList* x, uint8_t termtype, const char* value, const char* s
 			break;
 		case TYPEDLITERAL:
 		case LANGLITERAL:
-			if(suffix != NULL){
+			if(suffix == NULL){
 				x->array[i].suffix = NULL;
 			} else {
 				x->array[i].suffix = malloc(strlen(suffix) + 1);
 				strcpy(x->array[i].suffix, suffix);
 			}
 			break;
+		default:
 	}
+	x->next_index++;
 	return i;
 }
 
