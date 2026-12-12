@@ -6,6 +6,7 @@ add_library(CIriHelper SHARED
 	CIriHelper_PrefixMap.h
 	prefixmap.c
 	termmap.c
+	termlist.c
 )
 
 target_link_libraries(CIriHelper PUBLIC

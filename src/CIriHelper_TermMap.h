@@ -9,6 +9,7 @@
 typedef HashTable TermMap;
 typedef void TermMap_Value;
 typedef struct s_Term Term;
+typedef struct s_TermList TermList;
 
 /**
  * Stops iteration if returned false.
@@ -44,3 +45,11 @@ int TermMap_insert(TermMap*, const Term*, TermMap_Value*);
 int TermMap_iterate(TermMap*, TermMap_iterate_t*, void* user);
 
 void TermMap_release(TermMap*);
+
+TermList* TermList_new_unsafe();
+/*
+ * returns index or -1 on failure
+ */
+int TermList_add(TermList*, uint8_t termtype, const char* value, const char* suffix);
+Term* TermList_get(TermList*, size_t index);
+void free_TermList(TermList*);
