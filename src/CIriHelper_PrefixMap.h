@@ -18,6 +18,3 @@ PrefixMap* PrefixMap_clone(PrefixMap*);
 void free_PrefixMap(PrefixMap*);
 
 void fprintf_PrefixMap(FILE*, PrefixMap*);
-
-
-

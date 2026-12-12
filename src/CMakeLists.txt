@@ -2,10 +2,13 @@ set(includepath ${CMAKE_CURRENT_SOURCE_DIR})
 
 add_library(CIriHelper SHARED
 	CIriHelper.h
+	CIriHelper_TermMap.h
+	CIriHelper_PrefixMap.h
 	prefixmap.c
+	termmap.c
 )
 
-target_link_libraries(CIriHelper
+target_link_libraries(CIriHelper PUBLIC
 	hashtable
 )
 
