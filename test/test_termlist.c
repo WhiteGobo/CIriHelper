@@ -33,7 +33,10 @@ static bool test00(){
 		fprintf(stderr, "TermList_new_unsafe failed\n");
 		return false;
 	}
+	for(size_t i = 0; i<30; i++){
+		fprintf(stderr, "add term %d time\n", i);
 	index = TermList_add(termlist, testterm.type, testterm.value, testterm.suffix);
+	}
 	if(index < 0){
 		fprintf(stderr, "TermList_add failed\n");
 		free_TermList(termlist);

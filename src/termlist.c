@@ -23,7 +23,7 @@ TermList* TermList_new_unsafe(){
 	TermList* ret = malloc(sizeof(TermList));
 	if(ret == NULL) return NULL;
 	ret->array_len = STARTSIZE;
-	ret->array = malloc(ret->array_len);
+	ret->array = malloc(sizeof(TermVar) * (STARTSIZE+1));
 	if(ret->array == NULL){
 		free(ret);
 		return NULL;
@@ -36,8 +36,9 @@ TermList* TermList_new_unsafe(){
  * returns index or -1 on failure
  */
 int TermList_add(TermList* x, uint8_t termtype, const char* value, const char* suffix){
-	int i;
-	if(x->array_len <= x->next_index){
+	if(x == NULL || value == NULL) return -1;
+	size_t i;
+	if(x->array_len <= x->next_index+1){
 		if(!resize_array(x)){
 			return -1;
 		}
@@ -46,6 +47,7 @@ int TermList_add(TermList* x, uint8_t termtype, const char* value, const char* s
 		}
 	}
 	i = x->next_index;
+	x->next_index++;
 	x->array[i].type = termtype;
 	x->array[i].value = malloc(strlen(value) + 1);
 	strcpy(x->array[i].value, value);
@@ -65,22 +67,18 @@ int TermList_add(TermList* x, uint8_t termtype, const char* value, const char* s
 			break;
 		default:
 	}
-	x->next_index++;
 	return i;
 }
 
 static bool resize_array(TermList* x){
         if(x == NULL) return false;
         size_t new_size = x->array_len * SIZEFACTOR + 1;
-        TermVar* newlist = malloc(sizeof(TermVar) * new_size);
-        if(newlist == NULL){
-                return false;
-        }
-        memcpy(newlist, x->array, sizeof(Term) * x->array_len);
-        free(x->array);
-        x->array = newlist;
-        x->array_len = new_size;
-        return true;
+	if(new_size <= x->array_len) return false;
+	TermVar* newlist = realloc(x->array, new_size*sizeof(TermVar));
+	if(newlist == NULL) return false;
+	x->array = newlist;
+	x->array_len = new_size;
+	return true;
 }
 
 Term* TermList_get(TermList* x, size_t index){
@@ -92,7 +90,7 @@ Term* TermList_get(TermList* x, size_t index){
 
 void free_TermList(TermList* x){
 	if(x == NULL) return;
-	for(size_t i=0; i<x->next_index; i++){
+	for(size_t i=0;  i < x->next_index; i++){
 		free(x->array[i].value);
 		free(x->array[i].suffix);
 	}
