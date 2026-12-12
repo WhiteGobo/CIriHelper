@@ -12,11 +12,16 @@ int TermMap_setup(TermMap* map, size_t value_size){
 	ht_setup(map, sizeof(Term), value_size, STARTSIZE);
 	map->hash = (hash_t) hash_term;
 	map->compare = (comparison_t) compare_term;
+	return 0;
 }
 
 
 TermMap_Value* TermMap_lookup(TermMap* map, const Term* x){
 	return ht_lookup(map, x);
+}
+
+int TermMap_insert(TermMap* map, const Term* x, TermMap_Value* val){
+	return ht_insert(map, x, val);
 }
 
 int TermMap_iterate(TermMap* map, TermMap_iterate_t* iter, void* user){

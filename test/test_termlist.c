@@ -7,6 +7,7 @@
 
 static int parse_args(int argc, char *argv[]);
 static bool test00();
+static bool test01();
 
 int main(int argc, char *argv[]){
 	int err;
@@ -69,9 +70,58 @@ static bool test00(){
 }
 
 
+static bool find_number (Term* key, TermMap_Value* value, void* user);
+static bool test01(){
+	int err;
+	int *val;
+	int input = 3;
+	TermMap map;
+	Term testterm = {
+		.type = TYPEDLITERAL,
+		.value = "myvalue",
+		.suffix = "http://example.com/type",
+	};
+	err = TermMap_setup(&map, sizeof(int));
+	if(err != 0){
+		fprintf(stderr, "TermMap_setup failed\n");
+		return false;
+	}
+	err = TermMap_insert(&map, &testterm, &input);
+	if(err != 0){
+		fprintf(stderr, "TermMap_insert failed\n");
+		return false;
+	}
+
+	val = TermMap_lookup(&map, &testterm);
+	if(val == NULL){
+		fprintf(stderr, "TermMap_lookup failed\n");
+		return false;
+	}
+	if(*val != input){
+		fprintf(stderr, "TermMap_lookup returned wrong value\n");
+		return false;
+	}
+
+	if(0 == TermMap_iterate(&map, find_number, &input)){
+		fprintf(stderr, "TermMap_iterate with find_number didnt find input\n");
+		return false;
+	}
+	TermMap_release(&map);
+	return true;
+}
+static bool find_number (Term* key, TermMap_Value* value, void* user){
+	int* val = (int*) value;
+	int* query = (int*) user;
+	if(*val == *query){
+		return false;
+	} else {
+		return true;
+	}
+}
 
 static struct option parse_options[] = {
 	{"test00", no_argument, NULL, '0'},
+	{"test01", no_argument, NULL, '1'},
         {NULL, 0, NULL, 0}
 };
 
@@ -88,6 +138,11 @@ static int parse_args(int argc, char *argv[]){
 				break;
 			case '0':
 				if(!test00()){
+					err = 1;
+				}
+				break;
+			case '1':
+				if(!test01()){
 					err = 1;
 				}
 				break;

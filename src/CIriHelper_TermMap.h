@@ -14,7 +14,7 @@ typedef struct s_TermList TermList;
 /**
  * Stops iteration if returned false.
  */
-typedef bool (*TermMap_iterate_t) (Term* key, TermMap_Value* value, void* user);
+typedef bool (TermMap_iterate_t) (Term* key, TermMap_Value* value, void* user);
 
 #ifndef RDF_TERMTYPE_DEFINED
 #define RDF_TERMTYPE_DEFINED
@@ -45,6 +45,8 @@ int TermMap_insert(TermMap*, const Term*, TermMap_Value*);
 int TermMap_iterate(TermMap*, TermMap_iterate_t*, void* user);
 
 void TermMap_release(TermMap*);
+
+
 
 TermList* TermList_new_unsafe();
 /*

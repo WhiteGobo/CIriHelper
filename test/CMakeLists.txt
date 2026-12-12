@@ -16,7 +16,7 @@ target_link_libraries(CIriHelper_test_termlist
 
 set(testsuffix "CIriHelper::")
 
-foreach(x IN ITEMS "00")
+foreach(x IN ITEMS "00" "01")
 	set(testname "${testsuffix}termlist${x}")
 	add_test(NAME "${testname}" COMMAND CIriHelper_test_termlist
 		ARGS
