@@ -286,7 +286,7 @@ void fprintf_PrefixMap(FILE* f, PrefixMap* map){
 }
 
 int PrefixMap_print_compressed(PrefixMap* map, FILE* f, const char* iri){
-	const char* last = NULL;
+	const char* suffix = NULL;
 	if(map == NULL || f == NULL || iri == NULL){
 		return 1;
 	}
@@ -295,22 +295,22 @@ int PrefixMap_print_compressed(PrefixMap* map, FILE* f, const char* iri){
 				"(no inverse mapping)\n");
 		return 1;
 	}
-	for(char* x=iri; *x!='0'; x++){
+	for(const char* x=iri; *x!='\0'; x++){
 		switch(*x){
 			case '#':
 			case '/':
-				last = x;
+				suffix = x+1;
 		}
 	}
-	if(last == NULL){
+	if(suffix == NULL){
 		return 1;
 	}
-	Key_PrefixMap key = S1_new(iri, last-iri+1);
+	Key_PrefixMap key = S1_new(iri, suffix - iri);
 	Value_PrefixMap *val = ht_lookup(&map->inv_table, &key);
 	if(val == NULL){
 		return 1;
 	} else {
-		fprintf(f, "%.*s:%s", val->len, val->str, last+1);
+		fprintf(f, "%.*s:%s", val->len, val->str, suffix);
 		return 0;
 	}
 }
