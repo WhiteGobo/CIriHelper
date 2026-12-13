@@ -26,23 +26,11 @@ foreach(x IN ITEMS "00" "01")
 endforeach()
 
 
-set(testname "${testsuffix}test00")
-add_test(NAME "${testname}" COMMAND CIriHelper_testa
-	ARGS
-	"--test00"
-)
-set_property(TEST ${testname} PROPERTY LABELS "CIriHelper")
-
-set(testname "${testsuffix}test01")
-add_test(NAME "${testname}" COMMAND CIriHelper_testa
-	ARGS
-	"--test01"
-)
-set_property(TEST ${testname} PROPERTY LABELS "CIriHelper")
-
-set(testname "${testsuffix}test02")
-add_test(NAME "${testname}" COMMAND CIriHelper_testa
-	ARGS
-	"--test02"
-)
-set_property(TEST ${testname} PROPERTY LABELS "CIriHelper")
+foreach(x IN ITEMS "00" "01" "02" "03")
+	set(testname "${testsuffix}prefixmap${x}")
+	add_test(NAME "${testname}" COMMAND CIriHelper_testa
+		ARGS
+		"--test${x}"
+	)
+	set_property(TEST ${testname} PROPERTY LABELS "CIriHelper")
+endforeach()
