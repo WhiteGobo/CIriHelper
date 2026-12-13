@@ -98,17 +98,8 @@ static bool test02(){
 	err = PrefixMap_set_prefix_a(x, "ex", NULL);
 	tmp = PrefixMap_expand_a(x, "ex", "test00");
 	if(tmp != NULL){
-		err = strcmp(tmp, "http://example.org/example#test00");
-		if(err == 0){
-			fprintf(stderr, "ERROR  PrefixMap_expand_a in clone"
-					"(wrong expand): %s\n", tmp);
-			err = 1;
-		} else {
-			err = 0;
-		}
-		//TODO im not sure if expand should return anything
-		//	when the prefix is deleted
-		fprintf(stderr, "brubru %s\n", tmp);
+		fprintf(stderr, "expand should return nothing but returned: %s\n", tmp);
+		err = 1;
 	} else {
 		fprintf(stderr, "expand returned nothing\n");
 		err = 0;

@@ -5,18 +5,35 @@
 #include <hashtable.h>
 
 
-typedef struct s_PrefixMap {
-	HashTable table;
-	HashTable inv_table;
-} PrefixMap;
-
 typedef struct s_1 {
 	//str is 0 terminated
 	char* str;
 	size_t len;
 } S1;
+typedef struct s_S1Const {
+	const char* str;
+	size_t len;
+} S1Const;
+typedef struct s_LabelPrefix {
+	S1 label;
+	S1 prefix;
+} LabelPrefix;
+typedef struct s_LabelPrefixList {
+	LabelPrefix first;
+	struct s_LabelPrefixList* rest;
+} LabelPrefixList;
+
+typedef struct s_PrefixMap {
+	HashTable label2pair;
+	HashTable prefix2pair;
+	LabelPrefixList *pairs;
+} PrefixMap;
+
 typedef S1 Key_PrefixMap;
 typedef S1 Value_PrefixMap;
+
+static LabelPrefixList* LabelPrefixList_insert(LabelPrefixList*, const char* label, size_t label_l, const char* iri, size_t iri_l);
+static void free_LabelPrefixList(LabelPrefixList*);
 
 static S1 S1_new(const char* x, size_t len);
 static void release_S1(S1 x);
@@ -28,10 +45,10 @@ typedef bool (iterator_t)(void* key, void* value, void* user);
 static bool S1Table_init(HashTable* table);
 static void PrefixMap_release(PrefixMap*);
 
-static size_t hash_PrefixMap(Key_PrefixMap*, size_t);
-static int compare_PrefixMap(Key_PrefixMap*, Key_PrefixMap*, size_t);
-static int insert_PrefixMap(PrefixMap*, const char* prefix, size_t prefix_len, const char* expand, size_t expand_len);
+static size_t hash_S1(S1**, size_t);
+static int compare_S1(S1**, S1**, size_t);
 static const Value_PrefixMap* get_PrefixMap(PrefixMap*, const char* prefix, size_t len);
+static int PrefixMap_reset_pair(PrefixMap* map, LabelPrefix* x);
 
 
 static PrefixMap* internal_PrefixMap_new(bool inverse){
@@ -39,16 +56,16 @@ static PrefixMap* internal_PrefixMap_new(bool inverse){
 	if(ret == NULL){
 		return NULL;
 	}
-	if(!S1Table_init(&ret->table)){
-		free(ret);
-		return NULL;
-	}
-	if(inverse){
-		if(!S1Table_init(&ret->inv_table)){
-			free(ret);
-			return NULL;
-		}
-	}
+	ht_setup(&ret->label2pair, sizeof(S1*), sizeof(LabelPrefix*), 10);
+	ret->label2pair.hash = (hash_t) hash_S1;
+	ret->label2pair.compare = (comparison_t) compare_S1;
+	ret->pairs = NULL;
+
+	//if(inverse)
+	ht_setup(&ret->prefix2pair, sizeof(S1*), sizeof(LabelPrefix*), 10);
+	ret->prefix2pair.hash = (hash_t) hash_S1;
+	ret->prefix2pair.compare = (comparison_t) compare_S1;
+
 	return ret;
 }
 PrefixMap* PrefixMap_new_inverse(){
@@ -58,64 +75,73 @@ PrefixMap* PrefixMap_new(){
 	return internal_PrefixMap_new(false);
 }
 
-static bool S1Table_init(HashTable* table){
-	ht_setup(table, sizeof(Key_PrefixMap), sizeof(Value_PrefixMap), 10);
-	table->hash = (hash_t) hash_PrefixMap;
-	table->compare = (comparison_t) compare_PrefixMap;
-	return true;
-}
 
-
-int PrefixMap_set_prefix_expand(HashTable* map, const char* label, size_t label_l, const char* iri, size_t iri_l);
 int PrefixMap_set_prefix(PrefixMap* map, const char* label, size_t label_l, const char* iri, size_t iri_l){
 	int err;
+	S1Const* key;
+	LabelPrefix* val;
+	LabelPrefix** retval;
 	if(label == NULL || map == NULL) return 1;
-	if(ht_is_initialized(&map->inv_table)){
+	//if(ht_is_initialized(&map->inv_table)){
 		//TODO check if valid iri
-	}
-	err = PrefixMap_set_prefix_expand(&map->table, label, label_l, iri, iri_l);
-	if(err != 0){
-		return err;
-	}
-	if(ht_is_initialized(&map->inv_table)){
-		err = PrefixMap_set_prefix_expand(&map->inv_table, iri, iri_l, label, label_l);
-		if(err != 0){
-			fprintf(stderr, "WARNING broken PrefixMap\n");
-			return err;
+	//}
+	S1Const tmpkey = {.str=label, .len = label_l};
+	key = &tmpkey;
+	retval = ht_lookup(&map->label2pair, &key);
+	if(retval != NULL){
+		const char* oldiri = retval[0]->prefix.str;
+		size_t oldiri_l = retval[0]->prefix.len;
+		if(oldiri_l == iri_l && 0 == memcmp(oldiri, iri, iri_l)){
+			return 0;
 		}
+		PrefixMap_reset_pair(map, retval[0]);
+		if(iri == NULL){
+			return 0;
+		} 
+	}
+	map->pairs = LabelPrefixList_insert(map->pairs, label, label_l, iri, iri_l);
+	if(map->pairs == NULL){
+		return 1;
+	}
+	val = &map->pairs->first;
+	S1* key2 = &val->label;
+	ht_insert(&map->label2pair, &key2, &val);
+	key2 = &val->prefix;
+	ht_insert(&map->prefix2pair, &key2, &val);
+	return 0;
+}
+static int PrefixMap_reset_pair(PrefixMap* map, LabelPrefix* pair){
+	S1* key;
+	LabelPrefix** retval;
+	key = &pair->label;
+	retval = ht_lookup(&map->label2pair, &key);
+	if(retval != NULL && retval[0] == pair){
+		ht_erase(&map->label2pair, &key);
+	}
+	key = &pair->prefix;
+	retval = ht_lookup(&map->prefix2pair, &key);
+	if(retval != NULL && retval[0] == pair){
+		ht_erase(&map->prefix2pair, &key);
 	}
 	return 0;
 }
 
-int PrefixMap_set_prefix_expand(HashTable* table, const char* label, size_t label_l, const char* iri, size_t iri_l){
-	int err;
-	Key_PrefixMap key = S1_new(label, label_l);
-	Value_PrefixMap *oldvalue = ht_lookup(table, &key);
-	if(oldvalue != NULL){
-		release_S1(*oldvalue);
-		if(iri == NULL){
-			err = ht_erase(table, &key);
-		} else {
-			*oldvalue = S1_new(iri, iri_l);
-		}
-		release_S1(key);
-		return 0;
-	}
-	if(iri == NULL){
-		release_S1(key);
-		return 0;
-	}
-
-	Value_PrefixMap value = S1_new(iri, iri_l);
-	//TODO replace already used
-	err = ht_insert(table, &key, &value);
-	if (err != 0){
-		release_S1(key);
-		release_S1(value);
-	}
-	return err;
+static LabelPrefixList* LabelPrefixList_insert(LabelPrefixList* x, const char* label, size_t label_l, const char* iri, size_t iri_l){
+	unsigned int l;
+	LabelPrefixList* ret = malloc(sizeof(LabelPrefixList));
+	if(ret == NULL) return x;
+	ret->first.label.str = malloc(label_l+1);
+	ret->first.label.len = label_l;
+	l = label_l;
+	sprintf(ret->first.label.str, "%.*s", l, label);
+	ret->first.prefix.str = malloc(iri_l+1);
+	ret->first.prefix.len = iri_l;
+	l = iri_l;
+	sprintf(ret->first.prefix.str, "%.*s", l, iri);
+	ret->rest = x;
+	fprintf(stderr, "brubru %s %s\n", ret->first.label.str, ret->first.prefix.str);
+	return ret;
 }
-
 
 
 int PrefixMap_set_prefix_a(PrefixMap* map, const char* label, const char* iri){
@@ -129,29 +155,29 @@ int PrefixMap_set_prefix_a(PrefixMap* map, const char* label, const char* iri){
 }
 
 
-char* PrefixMap_expand(PrefixMap* map, const char* prefix, size_t prefix_l, const char* suffix, size_t suffix_l)
+char* PrefixMap_expand(PrefixMap* map, const char* label, size_t label_l, const char* suffix, size_t suffix_l)
 {
+	char* ret;
 	if(map == NULL) return NULL;
-	char* ret, *tmp;
-	const Value_PrefixMap* val;
-	if(prefix == NULL){
-		prefix = "";
-		prefix_l = 0;
+	if(label == NULL){
+		label = "";
+		label_l = 0;
 	}
 	if(suffix == NULL){
 		suffix = "";
 		suffix_l = 0;
 	}
+	S1Const tmpkey = {.str = label, .len = label_l};
+	S1Const *key = &tmpkey;
+	LabelPrefix** retval;
 
-	val = get_PrefixMap(map, prefix, prefix_l);
-	if (val == NULL){
+	retval = ht_lookup(&map->label2pair, &key);
+	if(retval == NULL || *retval == NULL){
 		return NULL;
 	}
-	ret = malloc(suffix_l + val->len + 1);
-	tmp = ret + val->len;
-	memcpy(ret, val->str, val->len);
-	memcpy(tmp, suffix, suffix_l);
-	tmp[suffix_l] = '\0';
+	ret = malloc(retval[0]->prefix.len + suffix_l + 1);
+	sprintf(ret, "%.*s%.*s", retval[0]->prefix.len, retval[0]->prefix.str,
+					suffix_l, suffix);
 	return ret;
 }
 
@@ -179,82 +205,45 @@ char* PrefixMap_expand_a(PrefixMap* map, const char* prefix, const char* suffix)
 
 void free_PrefixMap(PrefixMap* x){
 	if(x == NULL) return;
-	PrefixMap_release(x);
+	free_LabelPrefixList(x->pairs);
+	ht_destroy(&x->prefix2pair);
+	ht_destroy(&x->label2pair);
 	free(x);
 }
 
 
-static const Value_PrefixMap* get_PrefixMap(PrefixMap* map, const char* prefix, size_t len){
-	Key_PrefixMap key = S1_new(prefix, len);
-	Value_PrefixMap* val;
-	val = ht_lookup(&map->table, &key);
-	release_S1(key);
-	if (val != NULL){
-		return val;
-	}
-	return NULL;
-}
-
-static S1 S1_new(const char* x, size_t len){
-	S1 ret;
-	ret.len = len;
-	ret.str = malloc(len + 1);
-	memcpy(ret.str, x, len);
-	ret.str[len] = '\0';
-	return ret;
-}
-
-static void release_S1(S1 x){
-	free(x.str);
-}
 static void fprintf_S1(FILE* f, const S1 x){
 	fprintf(f, "%.*s", x.len, x.str);
 }
 
-
-
-static size_t hash_PrefixMap(Key_PrefixMap* key, size_t){
+static size_t hash_S1(S1** x, size_t){
 	size_t hash = 5381;
-	for(const char* x = key->str; *x!='\0'; x++){
-		hash = ((hash << 5) + hash) + *x;
+	for(size_t i=0; i<x[0]->len; i++){
+		hash = ((hash << 5) + hash) + x[0]->str[i];
 	}
 	return hash;
 }
-
-static int compare_PrefixMap(Key_PrefixMap* first, Key_PrefixMap* second, size_t){
-	return strcmp(first->str, second->str);
+static int compare_S1(S1** x, S1** y, size_t){
+	if(x[0]->len != y[0]->len){
+		return 1;
+	}
+	return memcmp(x[0]->str, y[0]->str, x[0]->len);
 }
 
-
-static bool qqremove(Key_PrefixMap* key, Value_PrefixMap* value, void* _user){
-	release_S1(*key);
-	release_S1(*value);
-	return true;
-}
-
-static void PrefixMap_release(PrefixMap* map){
-	ht_iterate_remove(&map->table, NULL, (iterator_t*) qqremove);
-	ht_clear(&map->table);
-	ht_destroy(&map->table);
-}
-
-struct s_ContextIterate {
-	void* user;
-	bool (*iter_function)(const char*, const char*, void*);
-};
-
-static bool iterwrap(Key_PrefixMap* key, Value_PrefixMap* value, struct s_ContextIterate* user)
-{
-	return user->iter_function(key->str, value->str, user->user);
-}
 
 bool PrefixMap_iterate(PrefixMap* map, bool (*iter_function)(const char*, const char*, void*), void* user)
 {
-	struct s_ContextIterate data = {
-		.user = user,
-		.iter_function = iter_function,
-	};
-	return ht_iterate(&map->table, &data, (iterator_t*) iterwrap);
+	bool dont_stop;
+	if(map == NULL) return false;
+	for(LabelPrefixList* x = map->pairs; x!= NULL; x=x->rest){
+		const char* label = x->first.label.str;
+		const char* prefix = x->first.prefix.str;
+		dont_stop = iter_function(label, prefix, user);
+		if(!dont_stop){
+			return false;
+		}
+	}
+	return true;
 }
 
 bool clone_iter(const char* label, const char* iri, void* target){
@@ -290,7 +279,7 @@ int PrefixMap_print_compressed(PrefixMap* map, FILE* f, const char* iri){
 	if(map == NULL || f == NULL || iri == NULL){
 		return 1;
 	}
-	if(!ht_is_initialized(&map->inv_table)){
+	if(!ht_is_initialized(&map->prefix2pair)){
 		fprintf(stderr, "ERROR PrefixMap_print_compressed"
 				"(no inverse mapping)\n");
 		return 1;
@@ -307,12 +296,24 @@ int PrefixMap_print_compressed(PrefixMap* map, FILE* f, const char* iri){
 	if(suffix == NULL){
 		return 1;
 	}
-	Key_PrefixMap key = S1_new(iri, suffix - iri);
-	Value_PrefixMap *val = ht_lookup(&map->inv_table, &key);
-	if(val == NULL){
+	S1Const tmpkey = {.str = iri, .len = suffix-iri};
+	S1Const *key = &tmpkey;
+	LabelPrefix** val = ht_lookup(&map->prefix2pair, &key);
+	if(val == NULL || *val == NULL){
 		return 1;
 	} else {
-		fprintf(f, "%.*s:%s", val->len, val->str, suffix);
+		fprintf(f, "%.*s:%s", val[0]->label.len, val[0]->label.str, suffix);
 		return 0;
+	}
+}
+
+static void free_LabelPrefixList(LabelPrefixList* x){
+	LabelPrefixList* tmp;
+	while(x != NULL){
+		tmp = x->rest;
+		free(x->first.label.str);
+		free(x->first.prefix.str);
+		free(x);
+		x = tmp;
 	}
 }
