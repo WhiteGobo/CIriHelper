@@ -295,11 +295,13 @@ int PrefixMap_print_compressed(PrefixMap* map, FILE* f, const char* iri){
 				"(no inverse mapping)\n");
 		return 1;
 	}
-	for(const char* x=iri; *x!='\0'; x++){
+	for(const char* x=iri; *x != '\0'; x++){
 		switch(*x){
 			case '#':
 			case '/':
-				suffix = x+1;
+				if(x[1] != '\0'){//suffix must exist
+					suffix = x+1;
+				}
 		}
 	}
 	if(suffix == NULL){
