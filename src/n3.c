@@ -8,6 +8,9 @@ static size_t normmulti(FILE* f, const char* str);
 static void asunicodeescaped(FILE* f, uint16_t val);
 static size_t evaluate_buflen(const char* str, size_t l);
 
+static bool represent_in_utf8(uint16_t val);
+static void print_as_utf8(FILE* f, uint16_t val);
+
 
 void fprintf_as_n3(FILE* f, const char* str, size_t l){
 	if(f == NULL || str == NULL) return;
@@ -123,13 +126,52 @@ static size_t normmulti(FILE* f, const char* str){
 	}
 	if(val < 128){
 		normascii(f, val);
-	} else if(val < 65536){
+	} else if (represent_in_utf8(val)){
+		print_as_utf8(f, val);
+	} else if (val < 65536){
 		asunicodeescaped(f, val);
 	} else {
 		fprintf(f, "\\U%08x", val);
 	}
 	return continues;
 }
+
+static bool represent_in_utf8(uint16_t val){
+	//latin + latin expanded
+	//encode everything else
+	return val > 10 && val <= 0x24F;
+}
+
+static void print_as_utf8(FILE* f, uint16_t val){
+	char c;
+	if (val < 128){
+		c = val;
+		fputc(c, f);
+	} else if (val <= 57279){
+		c = (val >> 6);
+	       	c |= 0b11<<6;
+	       	c &= ~(1<<5);
+		fputc(c, f);
+		c = val;
+	       	c &= ~(1<<6);
+	       	c |= 1<<7;
+		fputc(c, f);
+	} else {
+		c = (val >> 12);
+	       	c |= 0b111<<5;
+	       	c &= ~(1<<4);
+		fputc(c, f);
+		c = (val >> 6);
+	       	c |= 0b1<<7;
+	       	c &= ~(1<<6);
+		fputc(c, f);
+		c = val;
+	       	c &= ~(1<<6);
+	       	c |= 1<<7;
+		fputc(c, f);
+	}
+}
+
 
 static void asunicodeescaped(FILE* f, uint16_t val){
 	fprintf(f, "\\u%04x", val);
