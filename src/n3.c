@@ -26,9 +26,10 @@ char* encode_as_n3(const char* str, size_t l){
 	if(str == NULL) return NULL;
 	FILE* f;
 	char* buf;
-	size_t bufsize = evaluate_buflen(str, l);
-	buf = malloc(bufsize+1);
+	//size_t bufsize = evaluate_buflen(str, l);
+	//buf = malloc(bufsize+1);
 	//f = fmemopen(buf, bufsize, "wb");
+	size_t bufsize = 0;
 	f = open_memstream(&buf, &bufsize);
 	fprintf_as_n3(f, str, l);
 	fputc('\0', f);
