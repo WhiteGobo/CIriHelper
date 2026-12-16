@@ -37,7 +37,10 @@ int main(int argc, char *argv[]){
 #define i14 "\f"
 #define i15 "\\"
 #define i16 "\u000F"
-#define i17 "Königin"
+#define i17 "\\u000F"
+#define i18 "\\u006a"
+#define i19 "\\u006A"
+#define i20 "Königin"
 
 static void _myprint(const char* label, const char* str, size_t l){
 	fprintf(stderr, "%s: <%.*s>\n", label, l, str);
@@ -45,7 +48,7 @@ static void _myprint(const char* label, const char* str, size_t l){
 	//	fprintf(stderr, "%02X ", str[i]);
 	//}
 	//fprintf(stderr, "\n");
-	char* tmp = encode_as_n3(str, l);
+	char* tmp = normalize_as_n3(str, l);
 	fprintf(stderr, "-> <%s>\n", tmp);
 	free(tmp);
 }
@@ -69,6 +72,9 @@ static bool test00(){
 	myprint("15", i15);
 	myprint("16", i16);
 	myprint("17", i17);
+	myprint("18", i18);
+	myprint("19", i19);
+	myprint("20", i20);
 	fprintf(stderr, "WARNING Missing testing of values\n");
 	return true;
 }

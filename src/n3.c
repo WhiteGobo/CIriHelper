@@ -2,14 +2,17 @@
 
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 static size_t normascii(FILE* f, unsigned char x);
 static size_t normmulti(FILE* f, const char* str);
+static size_t normescaped(FILE* f, const char* str);
 static void asunicodeescaped(FILE* f, uint16_t val);
 static size_t evaluate_buflen(const char* str, size_t l);
 
 static bool represent_in_utf8(uint16_t val);
 static void print_as_utf8(FILE* f, uint16_t val);
+static void print_character(FILE* f, uint32_t val);
 
 
 void fprintf_as_n3(FILE* f, const char* str, size_t l){
@@ -17,7 +20,9 @@ void fprintf_as_n3(FILE* f, const char* str, size_t l){
 
 	const char* extraprint;
 	for(size_t i=0; i<l; i++){
-		if(str[i] & 1<<7){
+		if(str[i] == '\\'){
+			i += normescaped(f, &str[i]);
+		} else if(str[i] & 1<<7){
 			i += normmulti(f, &str[i]);
 		} else {
 			normascii(f, str[i]);
@@ -25,7 +30,41 @@ void fprintf_as_n3(FILE* f, const char* str, size_t l){
 	}
 }
 
-char* encode_as_n3(const char* str, size_t l){
+static size_t normescaped(FILE* f, const char* str){
+	unsigned long int val;
+	char tmp[9] = {0,0,0,0,0,0,0,0,0};
+	char* endptr;
+	switch(str[1]){
+		case 'u':
+			memcpy(tmp, str+2, 4);
+			val = strtoul(tmp, &endptr, 16);
+			print_character(f, val);
+			return 5;
+		case 'U':
+			memcpy(tmp, str+2, 8);
+			val = strtoul(tmp, &endptr, 16);
+			print_character(f, val);
+			return 9;
+		case '\'':
+		case '\"':
+		case 'n':
+		case 'r':
+		case 't':
+			fputc('\\', f);
+			fputc(str[1], f);
+			return 1;
+		case '\\':
+			fputc('\\', f);
+			fputc('\\', f);
+			return 1;
+		default:
+			fputc('\\', f);
+			fputc('\\', f);
+			return 0;
+	}
+}
+
+char* normalize_as_n3(const char* str, size_t l){
 	if(str == NULL) return NULL;
 	FILE* f;
 	char* buf;
@@ -124,6 +163,11 @@ static size_t normmulti(FILE* f, const char* str){
 		//skip check for continuation bytes (0b10xxxxxx)
 		val = (val<<6) + (str[i] & 0b00111111);
 	}
+	print_character(f, val);
+	return continues;
+}
+
+static void print_character(FILE* f, uint32_t val){
 	if(val < 128){
 		normascii(f, val);
 	} else if (represent_in_utf8(val)){
@@ -133,7 +177,6 @@ static size_t normmulti(FILE* f, const char* str){
 	} else {
 		fprintf(f, "\\U%08x", val);
 	}
-	return continues;
 }
 
 static bool represent_in_utf8(uint16_t val){
