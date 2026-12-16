@@ -41,6 +41,7 @@ int main(int argc, char *argv[]){
 #define i18 "\\u006a"
 #define i19 "\\u006A"
 #define i20 "Königin"
+#define i21 "\\' \\\" \\\\ \\n \\t"
 
 static void _myprint(const char* label, const char* str, size_t l){
 	fprintf(stderr, "%s: <%.*s>\n", label, l, str);
@@ -75,6 +76,7 @@ static bool test00(){
 	myprint("18", i18);
 	myprint("19", i19);
 	myprint("20", i20);
+	myprint("21", i21);
 	fprintf(stderr, "WARNING Missing testing of values\n");
 	return true;
 }
